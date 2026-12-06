@@ -67,7 +67,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--fg);outline-off
   <div class="top"><img id="art" alt=""><div class="meta"><b id="t">Nothing playing</b><span id="a">Start a song in Spotify</span></div><span class="pill" id="badge" hidden></span></div>
   <div id="ly"></div>
   <div id="bar"><i></i></div>
-  <div class="foot"><span id="st">Listening…</span><span style="opacity:.45">v3</span><button class="link" id="out">Disconnect</button></div>
+  <div class="foot"><span id="st">Listening…</span><span style="opacity:.45">v4</span><button class="link" id="out">Disconnect</button></div>
 </section>
 
 <script>
@@ -163,14 +163,15 @@ async function find(t){
 }
 let hr=null;
 function stopHear(){if(hr){hr.stop=true;try{hr.r.stop()}catch(e){}hr=null}}
-function hear(){
+function hear(auto){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition,box=$('#ly');
   if(!SR){box.innerHTML='<div class="note"><h2>Can’t listen in this browser</h2><p>Open the page in Safari or Chrome to use this.</p></div>';return}
-  stopHear();box.className='plain';box.textContent='';
+  const saved=box.innerHTML,savedCls=box.className;stopHear();box.className='plain';box.textContent='';
   const b=$('#badge');b.hidden=false;b.className='pill g';b.textContent='Guessing by ear';
   const live=document.createElement('p');live.style.cssText='font-style:italic;opacity:.6';
   live.textContent='Listening… turn the volume up and take off headphones so the mic can hear the song.';box.append(live);
   const hint=live.textContent,fin=[],r=new SR(),me={r,stop:false};hr=me;
+  const back=m=>{me.stop=true;$('#badge').hidden=true;box.className=savedCls;box.innerHTML=saved;const b=$('#hear');if(b){b.onclick=()=>hear(false);const q=document.createElement('p');q.style.marginTop='14px';q.textContent=m;b.after(q)}};
   r.continuous=true;r.interimResults=true;r.lang=navigator.language||'en-US';
   r.onresult=e=>{
     let s='';
@@ -184,9 +185,9 @@ function hear(){
     live.textContent=s.trim()||(fin.length?'\u00a0':hint);
     box.scrollTo({top:box.scrollHeight,behavior:'smooth'});
   };
-  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){me.stop=true;live.textContent='The mic is blocked. Allow the microphone for this site in Safari, then try again.'}};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){if(auto)back('Tap the button to allow the mic and start guessing.');else{me.stop=true;live.textContent='The mic is blocked. Allow the microphone for this site in Safari, then try again.'}}else if(e.error!=='no-speech'&&e.error!=='aborted'){live.textContent='Mic problem: '+e.error}};
   r.onend=()=>{if(!me.stop)try{r.start()}catch(x){}};
-  try{r.start()}catch(x){}
+  try{r.start()}catch(x){if(auto)back('Tap the button to start guessing.')}
 }
 async function lyrics(t){
   stopHear();const me=++job,box=$('#ly');box.className='';active=-1;lines=[];synced=false;
@@ -195,7 +196,7 @@ async function lyrics(t){
   if(!f||f.j.instrumental&&!f.j.plainLyrics){
     const q=encodeURIComponent(`${t.name} ${t.artists[0].name} lyrics`),ins=f&&f.j.instrumental;
     box.innerHTML=`<div class="note"><h2>${ins?'Instrumental. No words here.':'No lyrics on file for this one'}</h2>${ins?'':`<p>I can listen through your mic and write down what I hear as a guess. <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Or search the web</a>.</p><button class="go" id="hear" style="margin-top:18px">Listen and guess the words</button>`}</div>`;
-    if(!ins)$('#hear').onclick=hear;
+    if(!ins){$('#hear').onclick=()=>hear(false);hear(true)}
     return;
   }
   const {j,guess}=f;
