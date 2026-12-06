@@ -67,7 +67,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--fg);outline-off
   <div class="top"><img id="art" alt=""><div class="meta"><b id="t">Nothing playing</b><span id="a">Start a song in Spotify</span></div><span class="pill" id="badge" hidden></span></div>
   <div id="ly"></div>
   <div id="bar"><i></i></div>
-  <div class="foot"><span id="st">Listening…</span><span style="opacity:.45">v5</span><button class="link" id="out">Disconnect</button></div>
+  <div class="foot"><span id="st">Listening…</span><span style="opacity:.45">v6</span><button class="link" id="out">Disconnect</button></div>
 </section>
 
 <script>
@@ -161,9 +161,44 @@ async function find(t){
   }
   return null;
 }
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const ds=(a,sr)=>{const r=sr/16000,n=Math.floor(a.length/r),o=new Float32Array(n);for(let i=0;i<n;i++){const p=i*r,j=Math.floor(p),f=p-j;o[i]=a[j]*(1-f)+(a[j+1]!==undefined?a[j+1]:a[j])*f}return o};
+async function hearAI(){
+  const box=$('#ly');stopHear();box.className='plain';box.textContent='';
+  const b=$('#badge');b.hidden=false;b.className='pill g';b.textContent='Guessing by ear';
+  const st=document.createElement('p');st.style.cssText='font-style:italic;opacity:.7';box.append(st);
+  const say=m=>{st.textContent=m},me={stop:false,r:{stop(){}}};hr=me;
+  try{
+    say('Loading the listening model. The first time can take a minute or two…');
+    const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+    const asr=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny');
+    if(me.stop)return;
+    say('Starting the mic…');
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
+    const proc=ctx.createScriptProcessor(4096,1,1);let buf=[];
+    proc.onaudioprocess=e=>buf.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    ctx.createMediaStreamSource(stream).connect(proc);proc.connect(ctx.destination);
+    me.r={stop(){stream.getTracks().forEach(t=>t.stop());try{ctx.close()}catch(e){}}};
+    say('Listening. Keep the song playing out loud.');
+    let last='';
+    while(!me.stop){
+      await new Promise(r=>setTimeout(r,8000));
+      if(me.stop)break;
+      const n=buf.reduce((a,x)=>a+x.length,0);if(n<ctx.sampleRate*3)continue;
+      const raw=new Float32Array(n);let o=0;for(const x of buf){raw.set(x,o);o+=x.length}buf=[];
+      let sum=0;for(let i=0;i<n;i+=50)sum+=raw[i]*raw[i];
+      if(Math.sqrt(sum/(n/50))<0.003){say('Hearing almost nothing. Turn the volume up, or check that the music is still playing.');continue}
+      say('Listening…');
+      const out=await asr(ds(raw,ctx.sampleRate));const tx=((out&&out.text)||'').trim();
+      if(tx&&tx!==last&&!/^[\[\(].*[\]\)]$/.test(tx)){last=tx;const p=document.createElement('p');p.textContent=tx;p.style.fontStyle='italic';box.insertBefore(p,st);box.scrollTo({top:box.scrollHeight,behavior:'smooth'})}
+    }
+  }catch(e){say('Couldn’t start: '+((e&&e.message)||e))}
+}
 let hr=null;
 function stopHear(){if(hr){hr.stop=true;try{hr.r.stop()}catch(e){}hr=null}}
 function hear(auto){
+  if(IOS){hearAI();return}
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition,box=$('#ly');
   if(!SR){box.innerHTML='<div class="note"><h2>Can’t listen in this browser</h2><p>Open the page in Safari or Chrome to use this.</p></div>';return}
   const saved=box.innerHTML,savedCls=box.className;stopHear();box.className='plain';box.textContent='';
@@ -199,7 +234,7 @@ async function lyrics(t){
   if(!f||f.j.instrumental&&!f.j.plainLyrics){
     const q=encodeURIComponent(`${t.name} ${t.artists[0].name} lyrics`),ins=f&&f.j.instrumental;
     box.innerHTML=`<div class="note"><h2>${ins?'Instrumental. No words here.':'No lyrics on file for this one'}</h2>${ins?'':`<p>I can listen through your mic and write down what I hear as a guess. <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Or search the web</a>.</p><button class="go" id="hear" style="margin-top:18px">Listen and guess the words</button>`}</div>`;
-    if(!ins){$('#hear').onclick=()=>hear(false);hear(true)}
+    if(!ins){$('#hear').onclick=()=>hear(false);if(!IOS)hear(true)}
     return;
   }
   const {j,guess}=f;
