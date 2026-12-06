@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Now Reading</title>
+<style>
+:root{--c:#7a5cff;--ink:#17121f;--fg:#f3eee6;--mut:rgba(243,238,230,.58);font-family:'Bricolage Grotesque',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--ink);color:var(--fg);overflow:hidden}
+#bg{position:fixed;inset:-25%;background:center/cover var(--ink);filter:blur(80px) saturate(1.8) brightness(.55);opacity:.85;transition:opacity .8s}
+#glow{position:fixed;inset:0;background:radial-gradient(120% 70% at 50% 110%,var(--c),transparent 70%);opacity:.35;transition:background 1s;pointer-events:none}
+#app,#setup{position:relative;height:100%;display:none;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.on{display:flex!important}
+.top{display:flex;gap:14px;align-items:center;padding:16px 20px 10px}
+.top img{width:60px;height:60px;border-radius:10px;object-fit:cover;box-shadow:0 10px 30px rgba(0,0,0,.45);background:rgba(255,255,255,.08)}
+.meta{min-width:0;flex:1 1 150px}
+.meta b{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta span{display:block;color:var(--mut);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top{flex-wrap:wrap}.pill{order:3;margin-left:74px;max-width:calc(100% - 74px);overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:12px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.12);backdrop-filter:blur(8px);white-space:nowrap}
+.pill.g{background:var(--fg);color:var(--ink);font-weight:600}
+#ly{flex:1;overflow-y:auto;position:relative;padding:34vh 22px 46vh;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 78%,transparent)}
+#ly::-webkit-scrollbar{display:none}
+#ly p{font-size:clamp(28px,7vw,52px);font-weight:800;line-height:1.1;letter-spacing:-.025em;margin:0 0 .5em;max-width:18em;opacity:.26;filter:blur(1.2px);transform-origin:left center;transition:opacity .45s,filter .45s,transform .45s}
+#ly p.on{opacity:1;filter:none;transform:scale(1.04)}
+#ly p.past{opacity:.4}
+#ly.plain p{opacity:.9;filter:none;font-size:clamp(22px,5vw,34px);font-weight:600;line-height:1.25;margin-bottom:.35em}
+#ly p.gap{height:.6em;margin:0}
+.note{padding:0 22px;max-width:30em}
+.note h2{font-size:clamp(28px,7vw,44px);line-height:1.05;letter-spacing:-.025em;margin-bottom:12px}
+.note p{color:var(--mut);line-height:1.5;font-size:16px}
+.note a{color:var(--fg)}
+#bar{height:3px;background:rgba(255,255,255,.14)}#bar i{display:block;height:100%;width:0;background:var(--c);filter:brightness(1.6)}
+.foot{display:flex;justify-content:space-between;padding:10px 20px calc(10px + env(safe-area-inset-bottom));font-size:13px;color:var(--mut)}
+button{font:inherit;cursor:pointer;border:0}
+.link{background:none;color:var(--mut);text-decoration:underline}
+.eq{display:flex;gap:5px;height:34px;align-items:flex-end;margin-bottom:22px}
+.eq i{width:7px;border-radius:3px;background:var(--fg);animation:eq 1.1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.4s}.eq i:nth-child(3){animation-delay:-.8s}
+@keyframes eq{0%,100%{height:6px}50%{height:34px}}
+#setup{justify-content:center;gap:22px;padding:30px 24px;max-width:520px;margin:0 auto}
+#setup ol{padding-left:20px;color:var(--mut);line-height:1.6;font-size:15px}
+#setup li{margin-bottom:6px}
+code{background:rgba(255,255,255,.12);padding:2px 7px;border-radius:6px;font-size:13px;word-break:break-all;color:var(--fg)}
+input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border-radius:12px;border:1.5px solid rgba(255,255,255,.22);background:rgba(0,0,0,.28);color:var(--fg);outline:0}
+input:focus-visible,button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.go{width:100%;padding:15px;border-radius:99px;background:var(--fg);color:var(--ink);font-weight:800;font-size:17px}
+#warn{color:#ffb4a2;font-size:14px;display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<div id="bg"></div><div id="glow"></div>
+
+<section id="setup">
+  <div class="note" style="padding:0"><h2>Read along with whatever you’re playing</h2>
+  <p>Connect Spotify once. Lyrics follow your song, line by line.</p></div>
+  <ol>
+    <li>Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener" style="color:var(--fg)">developer.spotify.com/dashboard</a> and create an app.</li>
+    <li>Add this as a Redirect URI: <code id="ru"></code></li>
+    <li>Paste the app’s Client ID below.</li>
+  </ol>
+  <p id="warn">This page is opened as a file. Spotify only accepts https addresses or http://127.0.0.1, so host the file first.</p>
+  <input id="cid" placeholder="Client ID" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="go" id="login">Connect Spotify</button>
+</section>
+
+<section id="app">
+  <div class="top"><img id="art" alt=""><div class="meta"><b id="t">Nothing playing</b><span id="a">Start a song in Spotify</span></div><span class="pill" id="badge" hidden></span></div>
+  <div id="ly"></div>
+  <div id="bar"><i></i></div>
+  <div class="foot"><span id="st">Listening…</span><button class="link" id="out">Disconnect</button></div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s);let LS;try{LS=localStorage;LS.getItem('x')}catch(e){LS={}}
+const RU=location.origin+location.pathname,SC='user-read-currently-playing user-read-playback-state';
+let tok=JSON.parse(LS.sp_tok||'null'),cur=null,lines=[],synced=false,prog=0,stamp=0,playing=false,dur=1,active=-1,job=0;
+
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+$('#ru').textContent=RU;$('#cid').value=LS.sp_cid||'';
+const hosted=/^https?:$/.test(location.protocol)&&location.origin!=='null'&&!!(crypto&&crypto.subtle)&&window.top===window.self;
+if(!hosted){$('#warn').style.display='block';$('#warn').textContent='This page is open as a file, a preview, or inside another app, so Spotify can’t log you in. Upload it to a web host and open that link directly in Safari or Chrome.'}
+
+$('#login').onclick=async()=>{
+  const w=$('#warn'),id=$('#cid').value.trim();
+  if(!hosted){w.style.display='block';w.textContent='Spotify login can’t run here. Open the link from your upload host in Safari or Chrome, not inside Claude.';return}
+  if(!id)return $('#cid').focus();
+  if(!/^[0-9a-f]{32}$/i.test(id)){w.style.display='block';w.textContent='That doesn’t look like a Client ID. It’s 32 letters and numbers, shown in your Spotify app’s Settings.';return}
+  w.style.display='none';$('#login').textContent='Opening Spotify…';
+  LS.sp_cid=id;const v=b64(crypto.getRandomValues(new Uint8Array(48)));LS.sp_v=v;
+  const c=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,scope:SC,redirect_uri:RU,code_challenge_method:'S256',code_challenge:c});
+};
+$('#cid').addEventListener('keydown',e=>{if(e.key==='Enter')$('#login').click()});
+async function token(body){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:LS.sp_cid,...body})});
+  if(!r.ok)throw 0;const d=await r.json();
+  tok={access_token:d.access_token,refresh_token:d.refresh_token||tok?.refresh_token,exp:Date.now()+d.expires_in*1000};
+  LS.sp_tok=JSON.stringify(tok);
+}
+$('#out').onclick=()=>{delete LS.sp_tok;location.href=RU};
+
+async function boot(){
+  const code=new URLSearchParams(location.search).get('code');
+  if(code){
+    $('#setup').classList.add('on');$('#login').textContent='Connecting…';
+    try{await token({grant_type:'authorization_code',code,redirect_uri:RU,code_verifier:LS.sp_v})}
+    catch(e){$('#warn').style.display='block';$('#warn').textContent='Spotify didn’t accept the login. Check that the Redirect URI in your Spotify app matches this page’s address exactly, then try again.'}
+    history.replaceState(null,'',RU);$('#login').textContent='Connect Spotify';
+  }
+  if(!tok)return $('#setup').classList.add('on');
+  $('#setup').classList.remove('on');
+  $('#app').classList.add('on');idle('Start a song in Spotify');poll();setInterval(poll,4000);requestAnimationFrame(tick);
+}
+
+function idle(msg){
+  cur=null;lines=[];synced=false;playing=false;$('#badge').hidden=true;
+  $('#t').textContent='Nothing playing';$('#a').textContent=msg;$('#art').removeAttribute('src');$('#bg').style.opacity=0;
+  $('#ly').className='';$('#ly').innerHTML='<div class="note"><div class="eq"><i></i><i></i><i></i></div><h2>Waiting for a song</h2><p>Play something on any device signed in to your Spotify. Lyrics show up here.</p></div>';
+}
+async function poll(){
+  if(!tok)return;
+  try{
+    if(Date.now()>tok.exp-60000)await token({grant_type:'refresh_token',refresh_token:tok.refresh_token});
+    const r=await fetch('https://api.spotify.com/v1/me/player/currently-playing',{headers:{Authorization:'Bearer '+tok.access_token}});
+    if(r.status===401){delete LS.sp_tok;return location.href=RU}
+    if(r.status===403){$('#st').textContent='Spotify refused access. Add your account under User Management in the dashboard.';return}
+    if(r.status===204||!r.ok)return cur&&idle('Start a song in Spotify');
+    const d=await r.json();
+    if(!d.item||d.currently_playing_type!=='track')return idle('Podcasts and ads have no lyrics');
+    prog=d.progress_ms;stamp=performance.now();playing=d.is_playing;dur=d.item.duration_ms;
+    $('#st').textContent=playing?'Playing':'Paused';
+    if(!cur||cur.id!==d.item.id){cur=d.item;show(cur);lyrics(cur)}
+  }catch(e){$('#st').textContent='Connection hiccup, retrying…'}
+}
+function show(t){
+  const im=t.album.images[0]?.url;
+  $('#t').textContent=t.name;$('#a').textContent=t.artists.map(x=>x.name).join(', ');
+  $('#art').src=im||'';$('#bg').style.backgroundImage=`url(${im})`;$('#bg').style.opacity=.85;
+  if(im){const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{try{
+    const c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d');x.drawImage(i,0,0,8,8);
+    const p=x.getImageData(0,0,8,8).data;let best=[0,0,0],s=-1;
+    for(let k=0;k<p.length;k+=4){const m=Math.max(p[k],p[k+1],p[k+2]),n=Math.min(p[k],p[k+1],p[k+2]),sat=(m-n)*(m>60?1:.2);if(sat>s){s=sat;best=[p[k],p[k+1],p[k+2]]}}
+    document.documentElement.style.setProperty('--c',`rgb(${best})`)}catch(e){}};i.src=im}
+}
+
+const clean=s=>s.replace(/\s*[-–]\s*(remaster|live|mono|stereo|single|radio|bonus|version|deluxe|\d{4}).*$/i,'').replace(/\s*[\(\[].*?[\)\]]/g,'').trim();
+const L='https://lrclib.net/api/';
+async function find(t){
+  const a=t.artists[0].name,n=t.name,d=Math.round(t.duration_ms/1000);
+  try{const r=await fetch(L+'get?'+new URLSearchParams({track_name:n,artist_name:a,album_name:t.album.name,duration:d}),{signal:AbortSignal.timeout(8000)});
+    if(r.ok){const j=await r.json();if(j.syncedLyrics||j.plainLyrics||j.instrumental)return{j,guess:false}}}catch(e){}
+  const cn=clean(n).toLowerCase();
+  for(const q of [`${clean(n)} ${a}`,clean(n)]){
+    try{const r=await fetch(L+'search?q='+encodeURIComponent(q),{signal:AbortSignal.timeout(8000)});if(!r.ok)continue;
+      const c=(await r.json()).filter(x=>(x.syncedLyrics||x.plainLyrics)&&(clean(x.trackName||'').toLowerCase().includes(cn)||cn.includes(clean(x.trackName||'').toLowerCase())))
+        .map(x=>({x,s:(x.artistName?.toLowerCase().includes(a.toLowerCase())||a.toLowerCase().includes(x.artistName?.toLowerCase()||'~')?0:1000)+Math.abs((x.duration||0)-d)+(x.syncedLyrics?0:5)}))
+        .sort((p,q)=>p.s-q.s);
+      if(c.length&&c[0].s<1060)return{j:c[0].x,guess:true}}catch(e){}
+  }
+  return null;
+}
+async function lyrics(t){
+  const me=++job,box=$('#ly');box.className='';active=-1;lines=[];synced=false;
+  box.innerHTML='<div class="note"><div class="eq"><i></i><i></i><i></i></div><h2>Finding the words…</h2></div>';$('#badge').hidden=true;
+  const f=await find(t);if(me!==job)return;box.scrollTop=0;box.textContent='';
+  if(!f||f.j.instrumental&&!f.j.plainLyrics){
+    const q=encodeURIComponent(`${t.name} ${t.artists[0].name} lyrics`);
+    box.innerHTML=`<div class="note"><h2>${f&&f.j.instrumental?'Instrumental. No words here.':'No lyrics found'}</h2><p>${f?'':`Neither an exact nor a close match turned up. <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search the web for them</a>.`}</p></div>`;
+    return;
+  }
+  const {j,guess}=f;
+  if(j.syncedLyrics){
+    synced=true;
+    lines=j.syncedLyrics.split('\n').map(l=>{const m=l.match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);return m&&{t:(+m[1]*60+ +m[2])*1000,s:m[3]}}).filter(Boolean);
+    lines.forEach(l=>{const p=document.createElement('p');if(l.s){p.textContent=l.s}else{p.className='gap'}box.append(p);l.el=p});
+  }else{
+    box.className='plain';j.plainLyrics.split('\n').forEach(s=>{const p=document.createElement('p');if(s.trim())p.textContent=s;else p.className='gap';box.append(p)});
+  }
+  const b=$('#badge');b.hidden=false;b.className='pill'+(guess?' g':'');
+  b.textContent=guess?`Best guess: ${j.trackName} by ${j.artistName}`:(synced?'Synced':'Plain lyrics');
+}
+function tick(){
+  const t=prog+(playing?performance.now()-stamp:0);
+  $('#bar i').style.width=Math.min(100,t/dur*100)+'%';
+  if(synced){
+    const now=t+350;let i=-1;for(let k=0;k<lines.length;k++){if(lines[k].t<=now)i=k;else break}
+    if(i!==active){
+      active=i;lines.forEach((l,k)=>l.el.className=l.s?(k===i?'on':k<i?'past':''):'gap');
+      const e=lines[i]?.el,box=$('#ly');
+      if(e)box.scrollTo({top:e.offsetTop-box.clientHeight*.38+e.offsetHeight/2,behavior:'smooth'});
+    }
+  }
+  requestAnimationFrame(tick);
+}
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden){if(tok)poll();try{await navigator.wakeLock.request('screen')}catch(e){}}});
+try{navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
+addEventListener('load',()=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap';document.head.append(l)});
+boot();
+</script></body></html>
