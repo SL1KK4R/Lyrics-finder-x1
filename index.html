@@ -148,23 +148,53 @@ async function find(t){
   const a=t.artists[0].name,n=t.name,d=Math.round(t.duration_ms/1000);
   try{const r=await fetch(L+'get?'+new URLSearchParams({track_name:n,artist_name:a,album_name:t.album.name,duration:d}),{signal:AbortSignal.timeout(8000)});
     if(r.ok){const j=await r.json();if(j.syncedLyrics||j.plainLyrics||j.instrumental)return{j,guess:false}}}catch(e){}
-  const cn=clean(n).toLowerCase();
-  for(const q of [`${clean(n)} ${a}`,clean(n)]){
-    try{const r=await fetch(L+'search?q='+encodeURIComponent(q),{signal:AbortSignal.timeout(8000)});if(!r.ok)continue;
-      const c=(await r.json()).filter(x=>(x.syncedLyrics||x.plainLyrics)&&(clean(x.trackName||'').toLowerCase().includes(cn)||cn.includes(clean(x.trackName||'').toLowerCase())))
-        .map(x=>({x,s:(x.artistName?.toLowerCase().includes(a.toLowerCase())||a.toLowerCase().includes(x.artistName?.toLowerCase()||'~')?0:1000)+Math.abs((x.duration||0)-d)+(x.syncedLyrics?0:5)}))
+  const cn=clean(n).toLowerCase(),base=clean(n.split(/\s+[-–]\s+/)[0]).toLowerCase(),al=a.toLowerCase();
+  const ok=x=>{const y=clean(x.trackName||'').toLowerCase();return y&&[cn,base].some(z=>y.includes(z)||z.includes(y))};
+  const E=encodeURIComponent;
+  for(const u of ['search?track_name='+E(clean(n))+'&artist_name='+E(a),'search?q='+E(base+' '+a),'search?q='+E(base)]){
+    try{const r=await fetch(L+u,{signal:AbortSignal.timeout(8000)});if(!r.ok)continue;
+      const c=(await r.json()).filter(x=>(x.syncedLyrics||x.plainLyrics)&&ok(x))
+        .map(x=>({x,s:((x.artistName||'').toLowerCase().includes(al)||al.includes((x.artistName||'~').toLowerCase())?0:1000)+Math.abs((x.duration||0)-d)+(x.syncedLyrics?0:5)}))
         .sort((p,q)=>p.s-q.s);
       if(c.length&&c[0].s<1060)return{j:c[0].x,guess:true}}catch(e){}
   }
   return null;
 }
+let hr=null;
+function stopHear(){if(hr){hr.stop=true;try{hr.r.stop()}catch(e){}hr=null}}
+function hear(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition,box=$('#ly');
+  if(!SR){box.innerHTML='<div class="note"><h2>Can’t listen in this browser</h2><p>Open the page in Safari or Chrome to use this.</p></div>';return}
+  stopHear();box.className='plain';box.textContent='';
+  const b=$('#badge');b.hidden=false;b.className='pill g';b.textContent='Guessing by ear';
+  const live=document.createElement('p');live.style.cssText='font-style:italic;opacity:.6';
+  live.textContent='Listening… turn the volume up and take off headphones so the mic can hear the song.';box.append(live);
+  const hint=live.textContent,fin=[],r=new SR(),me={r,stop:false};hr=me;
+  r.continuous=true;r.interimResults=true;r.lang=navigator.language||'en-US';
+  r.onresult=e=>{
+    let s='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const x=e.results[i];
+      if(x.isFinal){const tx=x[0].transcript.trim();
+        if(tx){const l=fin[fin.length-1];
+          if(l&&tx.toLowerCase().startsWith(l.t.toLowerCase())){l.t=tx;l.el.textContent=tx}
+          else{const el=document.createElement('p');el.textContent=tx;el.style.fontStyle='italic';box.insertBefore(el,live);fin.push({t:tx,el})}}}
+      else s+=x[0].transcript}
+    live.textContent=s.trim()||(fin.length?'\u00a0':hint);
+    box.scrollTo({top:box.scrollHeight,behavior:'smooth'});
+  };
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){me.stop=true;live.textContent='The mic is blocked. Allow the microphone for this site in Safari, then try again.'}};
+  r.onend=()=>{if(!me.stop)try{r.start()}catch(x){}};
+  try{r.start()}catch(x){}
+}
 async function lyrics(t){
-  const me=++job,box=$('#ly');box.className='';active=-1;lines=[];synced=false;
+  stopHear();const me=++job,box=$('#ly');box.className='';active=-1;lines=[];synced=false;
   box.innerHTML='<div class="note"><div class="eq"><i></i><i></i><i></i></div><h2>Finding the words…</h2></div>';$('#badge').hidden=true;
   const f=await find(t);if(me!==job)return;box.scrollTop=0;box.textContent='';
   if(!f||f.j.instrumental&&!f.j.plainLyrics){
-    const q=encodeURIComponent(`${t.name} ${t.artists[0].name} lyrics`);
-    box.innerHTML=`<div class="note"><h2>${f&&f.j.instrumental?'Instrumental. No words here.':'No lyrics found'}</h2><p>${f?'':`Neither an exact nor a close match turned up. <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search the web for them</a>.`}</p></div>`;
+    const q=encodeURIComponent(`${t.name} ${t.artists[0].name} lyrics`),ins=f&&f.j.instrumental;
+    box.innerHTML=`<div class="note"><h2>${ins?'Instrumental. No words here.':'No lyrics on file for this one'}</h2>${ins?'':`<p>I can listen through your mic and write down what I hear as a guess. <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Or search the web</a>.</p><button class="go" id="hear" style="margin-top:18px">Listen and guess the words</button>`}</div>`;
+    if(!ins)$('#hear').onclick=hear;
     return;
   }
   const {j,guess}=f;
