@@ -67,7 +67,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--fg);outline-off
   <div class="top"><img id="art" alt=""><div class="meta"><b id="t">Nothing playing</b><span id="a">Start a song in Spotify</span></div><span class="pill" id="badge" hidden></span></div>
   <div id="ly"></div>
   <div id="bar"><i></i></div>
-  <div class="foot"><span id="st">Listening…</span><span style="opacity:.45">v4</span><button class="link" id="out">Disconnect</button></div>
+  <div class="foot"><span id="st">Listening…</span><span style="opacity:.45">v5</span><button class="link" id="out">Disconnect</button></div>
 </section>
 
 <script>
@@ -185,7 +185,10 @@ function hear(auto){
     live.textContent=s.trim()||(fin.length?'\u00a0':hint);
     box.scrollTo({top:box.scrollHeight,behavior:'smooth'});
   };
-  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){if(auto)back('Tap the button to allow the mic and start guessing.');else{me.stop=true;live.textContent='The mic is blocked. Allow the microphone for this site in Safari, then try again.'}}else if(e.error!=='no-speech'&&e.error!=='aborted'){live.textContent='Mic problem: '+e.error}};
+  const M={'not-allowed':'Safari blocked the microphone. Tap the aA icon in the address bar, then Website Settings, and set Microphone to Allow.','service-not-allowed':'Speech recognition is turned off on your phone. Turn on Dictation under Settings, General, Keyboard, then reload this page.'};
+  r.onerror=e=>{const m=M[e.error];
+    if(m){if(auto&&e.error==='not-allowed')back('Tap the button to allow the mic and start guessing.');else{me.stop=true;live.style.opacity=1;live.textContent=m+' ('+e.error+')'}}
+    else if(e.error!=='no-speech'&&e.error!=='aborted'){live.textContent='Mic problem: '+e.error}};
   r.onend=()=>{if(!me.stop)try{r.start()}catch(x){}};
   try{r.start()}catch(x){if(auto)back('Tap the button to start guessing.')}
 }
