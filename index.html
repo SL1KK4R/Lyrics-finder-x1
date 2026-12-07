@@ -20,10 +20,12 @@ html,body{height:100%;background:var(--ink);color:var(--fg);overflow:hidden}
 .pill.g{background:var(--fg);color:var(--ink);font-weight:600}
 #ly{flex:1;overflow-y:auto;position:relative;padding:34vh 22px 46vh;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 78%,transparent)}
 #ly::-webkit-scrollbar{display:none}
-#ly p{font-size:clamp(28px,7vw,52px);font-weight:800;line-height:1.1;letter-spacing:-.025em;margin:0 0 .5em;max-width:18em;opacity:.26;filter:blur(1.2px);transform-origin:left center;transition:opacity .45s,filter .45s,transform .45s}
-#ly p.on{opacity:1;filter:none;transform:scale(1.04)}
+#ly p{font-size:calc(clamp(28px,7vw,52px)*var(--fs,1));font-weight:800;line-height:1.1;letter-spacing:-.025em;margin:0 0 .5em;max-width:18em;opacity:.26;filter:blur(1.2px);transform-origin:left center;transition:opacity .45s,filter .45s,transform .45s}
+#ly p.on{opacity:1;filter:none;transform:scale(1.04);text-shadow:0 0 34px color-mix(in srgb,var(--c) 65%,transparent)}
+#ly[data-al=center] p{text-align:center;transform-origin:center;margin-left:auto;margin-right:auto}
+#ly[data-al=center] .note{text-align:center}
 #ly p.past{opacity:.4}
-#ly.plain p{opacity:.9;filter:none;font-size:clamp(22px,5vw,34px);font-weight:600;line-height:1.25;margin-bottom:.35em}
+#ly.plain p{opacity:.9;filter:none;font-size:calc(clamp(22px,5vw,34px)*var(--fs,1));font-weight:600;line-height:1.25;margin-bottom:.35em}
 #ly p.gap{height:.6em;margin:0}
 .note{padding:0 22px;max-width:30em}
 #ly .note p{opacity:1;filter:none;font-size:16px;font-weight:400;letter-spacing:0;line-height:1.5;margin:0;max-width:none;transform:none}
@@ -46,6 +48,22 @@ input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border-radius:12p
 input:focus-visible,button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .go{width:100%;padding:15px;border-radius:99px;background:var(--fg);color:var(--ink);font-weight:800;font-size:17px}
 #warn{color:#ffb4a2;font-size:14px;display:none}
+.gear{background:rgba(255,255,255,.12);color:var(--fg);border-radius:99px;padding:8px 14px;font-weight:800;font-size:14px;backdrop-filter:blur(8px)}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:20}
+#sheet[hidden]{display:none}
+#sheet .card{width:100%;max-width:560px;margin:0 auto;max-height:82%;overflow:auto;background:#1e182b;border-radius:24px 24px 0 0;padding:20px 20px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:18px}
+#sheet .hd{display:flex;justify-content:space-between;align-items:center;font-size:20px}
+#sheet .hd button{background:var(--fg);color:var(--ink);border-radius:99px;padding:8px 18px;font-weight:800}
+#sheet .lb{display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--mut)}
+#sheet .lb span.v{color:var(--fg)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{padding:9px 15px;border-radius:99px;background:rgba(255,255,255,.1);color:var(--fg);font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--ink)}
+.seg .sw{width:34px;height:34px;padding:0;border:2px solid transparent}
+.seg .sw[aria-pressed=true]{border-color:var(--fg);background:inherit}
+input[type=range]{width:100%;accent-color:var(--c);padding:0;border:0;background:none}
+.tg{display:flex;justify-content:space-between;align-items:center;color:var(--fg);font-size:15px}
+.tg input{width:auto;accent-color:var(--c)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <div id="bg"></div><div id="glow"></div>
@@ -64,12 +82,23 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--fg);outline-off
 </section>
 
 <section id="app">
-  <div class="top"><img id="art" alt=""><div class="meta"><b id="t">Nothing playing</b><span id="a">Start a song in Spotify</span></div><span class="pill" id="badge" hidden></span></div>
+  <div class="top"><img id="art" alt=""><div class="meta"><b id="t">Nothing playing</b><span id="a">Start a song in Spotify</span></div><button class="gear" id="gear" aria-label="Settings">Aa</button><span class="pill" id="badge" hidden></span></div>
   <div id="ly"></div>
   <div id="bar"><i></i></div>
-  <div class="foot"><span id="st">Listening…</span><span style="opacity:.45">v7</span><button class="link" id="out">Disconnect</button></div>
+  <div class="foot"><span id="st">Listening…</span><span style="opacity:.45">v8</span><button class="link" id="out">Disconnect</button></div>
 </section>
 
+<div id="sheet" hidden><div class="card" role="dialog" aria-label="Settings">
+<div class="hd"><b>Settings</b><button id="xs">Done</button></div>
+<div class="lb">Text size<input type="range" id="sz" min="0.8" max="1.5" step="0.1"></div>
+<div class="lb">Font<div class="seg"><button data-k="font" data-v="sans">Bold</button><button data-k="font" data-v="serif">Serif</button><button data-k="font" data-v="round">Round</button></div></div>
+<div class="lb">Alignment<div class="seg"><button data-k="align" data-v="left">Left</button><button data-k="align" data-v="center">Center</button></div></div>
+<div class="lb">Color<div class="seg"><button data-k="accent" data-v="auto">From album</button><button class="sw" data-k="accent" data-v="#8f7bff" style="background:#8f7bff" aria-label="Violet"></button><button class="sw" data-k="accent" data-v="#1ed760" style="background:#1ed760" aria-label="Green"></button><button class="sw" data-k="accent" data-v="#ff5fa2" style="background:#ff5fa2" aria-label="Pink"></button><button class="sw" data-k="accent" data-v="#ff9a3c" style="background:#ff9a3c" aria-label="Orange"></button><button class="sw" data-k="accent" data-v="#4cc3ff" style="background:#4cc3ff" aria-label="Blue"></button></div></div>
+<div class="lb">Background<div class="seg"><button data-k="bg" data-v="art">Album art</button><button data-k="bg" data-v="plain">Plain</button></div></div>
+<div class="lb"><span>Sync: <span class="v" id="ov"></span> <span>(raise it if lyrics show up late)</span></span><input type="range" id="of" min="-2000" max="2000" step="50"></div>
+<label class="tg">Blur faded lines<input type="checkbox" id="bl"></label>
+<button class="seg" id="rs" style="background:none;color:var(--mut);text-decoration:underline;text-align:left;padding:0">Reset to defaults</button>
+</div></div>
 <script>
 const $=s=>document.querySelector(s);let LS;try{LS=localStorage;LS.getItem('x')}catch(e){LS={}}
 const RU=location.origin+location.pathname,SC='user-read-currently-playing user-read-playback-state';
@@ -140,9 +169,10 @@ function show(t){
     const c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d');x.drawImage(i,0,0,8,8);
     const p=x.getImageData(0,0,8,8).data;let best=[0,0,0],s=-1;
     for(let k=0;k<p.length;k+=4){const m=Math.max(p[k],p[k+1],p[k+2]),n=Math.min(p[k],p[k+1],p[k+2]),sat=(m-n)*(m>60?1:.2);if(sat>s){s=sat;best=[p[k],p[k+1],p[k+2]]}}
-    document.documentElement.style.setProperty('--c',`rgb(${best})`)}catch(e){}};i.src=im}
+    artC=`rgb(${best})`;apply()}catch(e){}};i.src=im}
 }
 
+let artC='#7a5cff';
 const clean=s=>s.replace(/\s*[-–]\s*(remaster|live|mono|stereo|single|radio|bonus|version|deluxe|\d{4}).*$/i,'').replace(/\s*[\(\[].*?[\)\]]/g,'').trim();
 const L='https://lrclib.net/api/';
 async function find(t){
@@ -227,10 +257,10 @@ async function lyrics(t){
   const f=await find(t);if(me!==job)return;box.scrollTop=0;box.textContent='';
   if(!f||f.j.instrumental&&!f.j.plainLyrics){
     const q=encodeURIComponent(`${t.name} ${t.artists[0].name} lyrics`),ins=f&&f.j.instrumental;
-    const mic=`<p>I can listen through your mic and write down what I hear as a guess. <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Or search the web</a>.</p><button class="go" id="hear" style="margin-top:18px">Listen and guess the words</button>`;
-    const rec=`<p>No mic needed. Record your screen while the song plays (Control Center, then Screen Recording, with the mic turned off). That captures the phone’s own sound. Then pick the recording here and I’ll write down what I hear as a guess. <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Or search the web</a>.</p><label class="go" style="display:block;text-align:center;margin-top:18px;cursor:pointer">Pick a screen recording<input id="rec" type="file" accept="video/*,audio/*" hidden></label>`;
-    box.innerHTML=`<div class="note"><h2>${ins?'Instrumental. No words here.':'No lyrics on file for this one'}</h2>${ins?'':(IOS?rec:mic)}</div>`;
-    if(!ins){if(IOS)$('#rec').onchange=e=>fromFile(e.target.files[0]);else{$('#hear').onclick=()=>hear(false);hear(true)}}
+    const alt='background:transparent;border:1.5px solid rgba(255,255,255,.28);color:var(--fg)';
+    const opt=`<details style="margin-top:22px"><summary style="cursor:pointer;color:var(--mut)">Guess it by ear (optional)</summary><p style="margin-top:12px">Record your screen while the song plays, with the mic off, then pick the recording here. It captures the phone’s own sound.</p><label class="go" style="display:block;text-align:center;margin-top:14px;cursor:pointer;${alt}">Pick a screen recording<input id="rec" type="file" accept="video/*,audio/*" hidden></label>${IOS?'':`<button class="go" id="hear" style="margin-top:12px;${alt}">Listen through the mic</button>`}</details>`;
+    box.innerHTML=`<div class="note"><h2>${ins?'Instrumental. No words here.':'No lyrics for this one'}</h2>${ins?'':`<p>It isn’t in the lyrics database, not even as a close match.</p><a class="go" style="display:block;text-align:center;text-decoration:none;margin-top:18px" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search the web for the lyrics</a>${opt}`}</div>`;
+    if(!ins){$('#rec').onchange=e=>fromFile(e.target.files[0]);const h=$('#hear');if(h)h.onclick=()=>hear(false)}
     return;
   }
   const {j,guess}=f;
@@ -248,9 +278,9 @@ function tick(){
   const t=prog+(playing?performance.now()-stamp:0);
   $('#bar i').style.width=Math.min(100,t/dur*100)+'%';
   if(synced){
-    const now=t+350;let i=-1;for(let k=0;k<lines.length;k++){if(lines[k].t<=now)i=k;else break}
+    const now=t+S.offset;let i=-1;for(let k=0;k<lines.length;k++){if(lines[k].t<=now)i=k;else break}
     if(i!==active){
-      active=i;lines.forEach((l,k)=>l.el.className=l.s?(k===i?'on':k<i?'past':''):'gap');
+      active=i;lines.forEach((l,k)=>{const d=Math.abs(k-i);l.el.className=l.s?(k===i?'on':k<i?'past':''):'gap';l.el.style.opacity=k===i?1:Math.max(.14,.62-.11*d);l.el.style.filter=S.blur&&k!==i?'blur('+Math.min(2.2,.3*d)+'px)':'none'});
       const e=lines[i]?.el,box=$('#ly');
       if(e)box.scrollTo({top:e.offsetTop-box.clientHeight*.38+e.offsetHeight/2,behavior:'smooth'});
     }
@@ -259,6 +289,29 @@ function tick(){
 }
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden){if(tok)poll();try{await navigator.wakeLock.request('screen')}catch(e){}}});
 try{navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
+const DEF={size:1,font:'sans',align:'left',accent:'auto',bg:'art',blur:true,offset:350};
+let S={...DEF};try{S={...DEF,...JSON.parse(LS.sp_set||'{}')}}catch(e){}
+const FF={sans:"'Bricolage Grotesque',system-ui,sans-serif",serif:"ui-serif,Georgia,serif",round:"ui-rounded,'SF Pro Rounded',system-ui,sans-serif"};
+function apply(){
+  const r=document.documentElement.style,ly=$('#ly');
+  r.setProperty('--fs',S.size);r.setProperty('--c',S.accent==='auto'?artC:S.accent);
+  ly.style.fontFamily=FF[S.font]||FF.sans;ly.dataset.al=S.align;
+  $('#bg').style.visibility=S.bg==='art'?'visible':'hidden';
+  $('#ov').textContent=(S.offset>0?'+':'')+(S.offset/1000).toFixed(2)+'s';
+  document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',String(S[b.dataset.k]===b.dataset.v)));
+  $('#sz').value=S.size;$('#of').value=S.offset;$('#bl').checked=S.blur;
+  try{LS.sp_set=JSON.stringify(S)}catch(e){}
+  active=-2;
+}
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{S[b.dataset.k]=b.dataset.v;apply()});
+$('#sz').oninput=e=>{S.size=+e.target.value;apply()};
+$('#of').oninput=e=>{S.offset=+e.target.value;apply()};
+$('#bl').onchange=e=>{S.blur=e.target.checked;apply()};
+$('#gear').onclick=()=>{$('#sheet').hidden=false};
+$('#xs').onclick=()=>{$('#sheet').hidden=true};
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')e.target.hidden=true};
+$('#rs').onclick=()=>{S={...DEF};apply()};
+apply();
 addEventListener('load',()=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap';document.head.append(l)});
 boot();
 </script></body></html>
